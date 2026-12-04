@@ -1,0 +1,26 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Placeholder from './Placeholder.astro';
+import { url, formatMonth } from '../lib/url';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+const { project } = Astro.props;
+const { title, summary, period, tags, cover } = project.data;
+const periodText = `${formatMonth(period.start)} – ${period.end ? formatMonth(period.end) : '진행 중'}`;
+---
+
+<a class="card theme-eng" href={url(`/projects/${project.id}`)} data-tags={tags.join('|')}>
+  <div class="card-media">
+    {cover ? <img src={url(cover)} alt="" loading="lazy" /> : <Placeholder kind="eng" seed={title} />}
+  </div>
+  <div class="card-body">
+    <span class="card-meta">{periodText}</span>
+    <h3>{title}</h3>
+    <p>{summary}</p>
+    <ul class="chips" style="margin-top:auto;padding-top:0.5rem">
+      {tags.map((t) => <li class="chip">#{t}</li>)}
+    </ul>
+  </div>
+</a>

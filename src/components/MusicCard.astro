@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Placeholder from './Placeholder.astro';
+import { url, formatDate } from '../lib/url';
+
+interface Props {
+  piece: CollectionEntry<'music'>;
+}
+const { piece } = Astro.props;
+const { title, composer, date, venue, ensemble, youtubeId, cover } = piece.data;
+const thumb = cover ? url(cover) : youtubeId ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg` : undefined;
+---
+
+<a class="card theme-music music-card" href={url(`/music/${piece.id}`)}>
+  <div class="card-media">
+    {thumb ? <img src={thumb} alt="" loading="lazy" /> : <Placeholder kind="music" seed={title} />}
+    {(youtubeId || piece.data.audio) && (
+      <span class="play" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+      </span>
+    )}
+  </div>
+  <div class="card-body">
+    <span class="card-meta">{formatDate(date)} · {ensemble}</span>
+    <h3>{title}</h3>
+    <p class="composer">{composer}</p>
+    {venue && <p class="venue">{venue}</p>}
+  </div>
+</a>
+
+<style>
+  .music-card h3 { font-family: var(--font-serif); font-weight: 600; }
+  .composer { font-family: var(--font-serif); font-style: italic; }
+  .venue { font-size: 0.85rem !important; }
+  .play {
+    position: absolute; right: 0.8rem; bottom: 0.8rem;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: var(--music); display: grid; place-items: center;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  }
+  .play svg { width: 20px; fill: #fff; margin-left: 2px; }
+</style>

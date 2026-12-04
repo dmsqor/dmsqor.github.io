@@ -1,0 +1,109 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Placeholder from '../../components/Placeholder.astro';
+import { url, formatDate } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const music = (await getCollection('music', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.data.order - b.data.order,
+  );
+  return music.map((piece, i) => ({
+    params: { slug: piece.id },
+    props: { piece, prev: music[i + 1], next: music[i - 1] },
+  }));
+}
+
+interface Props {
+  piece: CollectionEntry<'music'>;
+  prev?: CollectionEntry<'music'>;
+  next?: CollectionEntry<'music'>;
+}
+
+const { piece, prev, next } = Astro.props;
+const { Content } = await render(piece);
+const d = piece.data;
+---
+
+<Base title={`${d.title} — ${d.composer}`} description={`${d.composer} ${d.title} 클라리넷 연주`} theme="music" image={d.cover}>
+  <article class="container section">
+    <a class="back" href={url('/music')}>← 모든 연주</a>
+
+    <header class="head">
+      <p class="composer">{d.composer}</p>
+      <h1>{d.title}</h1>
+      {d.concert && <p class="concert">{d.concert}</p>}
+      <p class="meta">
+        <time datetime={d.date.toISOString().slice(0, 10)}>{formatDate(d.date)}</time>
+        {d.venue && <> · {d.venue}</>}
+        · {d.ensemble}{d.role && <> · {d.role}</>}
+        {d.conductor && <> · 지휘 {d.conductor}</>}
+      </p>
+    </header>
+
+    <div class="player">
+      {d.youtubeId ? (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${d.youtubeId}`}
+          title={`${d.title} 연주 영상`}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      ) : d.cover ? (
+        <img src={url(d.cover)} alt={`${d.title} 연주 사진`} />
+      ) : (
+        <div class="no-video">
+          <Placeholder kind="music" seed={d.title} />
+          <span>영상 준비 중</span>
+        </div>
+      )}
+    </div>
+
+    {d.audio && (
+      <div class="audio">
+        <audio controls preload="none" src={url(d.audio)}>
+          <a href={url(d.audio)}>음원 다운로드</a>
+        </audio>
+      </div>
+    )}
+
+    <div class="prose body">
+      <Content />
+    </div>
+
+    <nav class="pager" aria-label="다른 연주">
+      {prev ? <a href={url(`/music/${prev.id}`)}><small>이전 연주</small>{prev.data.title}</a> : <span />}
+      {next && <a class="next" href={url(`/music/${next.id}`)}><small>다음 연주</small>{next.data.title}</a>}
+    </nav>
+  </article>
+</Base>
+
+<style>
+  .back { text-decoration: none; color: var(--text-soft); font-size: 0.95rem; }
+  .head { text-align: center; margin: 2rem auto 2.5rem; max-width: 760px; }
+  .head h1 { font-family: var(--font-serif); font-weight: 600; }
+  .composer { font-family: var(--font-serif); font-style: italic; color: var(--music); font-size: 1.15rem; margin-bottom: 0.5rem; }
+  .meta { color: var(--text-soft); font-size: 0.95rem; }
+  .concert { font-weight: 600; margin: 0.25rem 0 0.25rem; }
+
+  .player {
+    aspect-ratio: 16 / 9; max-width: 900px; margin: 0 auto;
+    border-radius: 18px; overflow: hidden; background: var(--music-soft); box-shadow: var(--shadow);
+  }
+  .player iframe, .player img { width: 100%; height: 100%; border: 0; object-fit: cover; }
+  .no-video { position: relative; width: 100%; height: 100%; }
+  .no-video span {
+    position: absolute; inset: auto 0 1.2rem; text-align: center;
+    font-family: var(--font-serif); font-style: italic; color: var(--music);
+  }
+  .audio { max-width: 900px; margin: 1.25rem auto 0; }
+  .audio audio { width: 100%; }
+
+  .body { margin: 3.5rem auto 0; }
+
+  .pager { display: flex; justify-content: space-between; gap: 1rem; margin: 4rem auto 0; padding-top: 2rem; border-top: 1px solid var(--line); max-width: 900px; }
+  .pager a { display: flex; flex-direction: column; text-decoration: none; font-family: var(--font-serif); font-weight: 600; max-width: 45%; }
+  .pager small { color: var(--text-soft); font-weight: 400; font-family: var(--font-sans); }
+  .pager .next { text-align: right; margin-left: auto; }
+</style>

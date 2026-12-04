@@ -1,0 +1,155 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import MusicCard from '../components/MusicCard.astro';
+import { site } from '../data/site';
+import { url } from '../lib/url';
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.period.start.valueOf() - a.data.period.start.valueOf(),
+);
+const music = (await getCollection('music', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.data.order - b.data.order,
+);
+
+const pick = <T extends { data: { featured: boolean } }>(list: T[], n: number) => {
+  const featured = list.filter((e) => e.data.featured);
+  return (featured.length ? featured : list).slice(0, n);
+};
+const featuredProjects = pick(projects, 3);
+const featuredMusic = pick(music, 3);
+---
+
+<Base>
+  <!-- Hero -->
+  <section class="hero container">
+    <div class="hero-text">
+      <span class="eyebrow" style="color:var(--eng)">Hello, I'm {site.nameEn}</span>
+      <h1>
+        안녕하세요,<br />
+        <span class="signal">신호</span>와 <span class="sound">소리</span> 사이에서<br />
+        파동을 다루는 {site.name}입니다.
+      </h1>
+      <p class="lead">{site.intro}</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href={url('/about')}>저에 대해 더 알아보기</a>
+        <a class="btn" href={`mailto:${site.email}`}>연락하기</a>
+      </div>
+    </div>
+
+    <svg class="hero-wave" viewBox="0 0 600 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="wave-grad" x1="0" x2="1">
+          <stop offset="0%" stop-color="var(--eng)" />
+          <stop offset="100%" stop-color="var(--music)" />
+        </linearGradient>
+      </defs>
+      <!-- 왼쪽: 디지털 신호(사각파) → 오른쪽: 부드러운 음파 -->
+      <path
+        class="wave-path"
+        d="M0 100 H30 V50 H60 V150 H90 V50 H120 V150 H150 V50 H180 V100
+           C210 30 240 30 270 100 S330 170 360 100 S420 30 450 100 S510 170 540 100 S580 60 600 100"
+      />
+    </svg>
+  </section>
+
+  <!-- 두 갈래 -->
+  <section class="paths container">
+    <a class="path path-eng reveal" href={url('/projects')}>
+      <span class="eyebrow">01 — Signal</span>
+      <h2>Engineer</h2>
+      <p>{site.school} {site.major}에서 통신·네트워크·임베디드 시스템을 공부하며 만든 것들입니다.</p>
+      <span class="path-link">프로젝트 {projects.length}개 보기 →</span>
+    </a>
+    <a class="path path-music reveal" href={url('/music')}>
+      <span class="eyebrow">02 — Sound</span>
+      <h2>Clarinetist</h2>
+      <p>숨으로 만드는 파동. 무대 위에서, 그리고 연습실에서 기록한 클라리넷 연주들입니다.</p>
+      <span class="path-link">연주 {music.length}개 듣기 →</span>
+    </a>
+  </section>
+
+  <!-- 대표 프로젝트 -->
+  {featuredProjects.length > 0 && (
+    <section class="section container theme-eng">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">Selected Projects</span>
+          <h2>최근 프로젝트</h2>
+        </div>
+        <a href={url('/projects')}>전체 보기 →</a>
+      </div>
+      <div class="grid">
+        {featuredProjects.map((p) => <ProjectCard project={p} />)}
+      </div>
+    </section>
+  )}
+
+  <!-- 대표 연주 -->
+  {featuredMusic.length > 0 && (
+    <section class="section container theme-music">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">Performances</span>
+          <h2>최근 연주</h2>
+        </div>
+        <a href={url('/music')}>전체 보기 →</a>
+      </div>
+      <div class="grid">
+        {featuredMusic.map((m) => <MusicCard piece={m} />)}
+      </div>
+    </section>
+  )}
+
+  <!-- 마무리 -->
+  <section class="container closing reveal">
+    <p class="quote">“코드는 정확해야 하고, 음악은 진심이어야 한다.<br />저는 그 둘 다를 좋아합니다.”</p>
+    <a class="btn" href={url('/about')}>About me</a>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid; gap: 2rem; align-items: center;
+    padding-block: clamp(3rem, 10vw, 7rem) 2rem;
+  }
+  .hero h1 { font-size: clamp(2rem, 5.2vw, 3.4rem); font-weight: 800; }
+  .signal { color: var(--eng); text-decoration: underline dashed 0.08em; text-underline-offset: 0.18em; }
+  .sound { color: var(--music); font-family: var(--font-serif); font-style: italic; }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+  .hero-cta .btn-primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+  .hero-wave { width: 100%; height: auto; overflow: visible; }
+  .wave-path {
+    fill: none; stroke: url(#wave-grad); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 1400; stroke-dashoffset: 1400;
+    animation: draw 2.6s cubic-bezier(.6,.1,.2,1) .2s forwards;
+  }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .wave-path { stroke-dashoffset: 0; } }
+
+  .paths { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .path {
+    display: flex; flex-direction: column; gap: 0.25rem;
+    padding: clamp(1.6rem, 4vw, 2.6rem); border-radius: 20px;
+    text-decoration: none; color: inherit; min-height: 260px;
+    border: 1px solid transparent; transition: transform .3s, border-color .3s;
+  }
+  .path:hover { transform: translateY(-4px); color: inherit; border-color: var(--accent); }
+  .path h2 { font-size: clamp(2rem, 4vw, 2.6rem); margin: 0; }
+  .path p { color: var(--text-soft); max-width: 40ch; }
+  .path-link { margin-top: auto; font-weight: 600; color: var(--accent); }
+  .path-eng { --accent: var(--eng); background: var(--eng-soft); }
+  .path-eng h2 { font-family: var(--font-mono); letter-spacing: -0.05em; }
+  .path-music { --accent: var(--music); background: var(--music-soft); }
+  .path-music h2 { font-family: var(--font-serif); font-style: italic; font-weight: 600; }
+  .path-music .eyebrow { font-family: var(--font-serif); text-transform: none; font-style: italic; letter-spacing: 0.04em; font-size: 0.95rem; }
+
+  .section-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.75rem; }
+  .section-head h2 { margin: 0; }
+  .section-head a { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+
+  .closing { text-align: center; padding-block: 3rem 1rem; }
+  .quote { font-family: var(--font-serif); font-size: clamp(1.2rem, 2.6vw, 1.6rem); line-height: 1.7; margin-bottom: 1.5rem; }
+</style>

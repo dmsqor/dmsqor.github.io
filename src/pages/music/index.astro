@@ -1,0 +1,87 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import MusicCard from '../../components/MusicCard.astro';
+import { musicGroups } from '../../data/site';
+
+const music = (await getCollection('music', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.data.order - b.data.order,
+);
+
+// 연도별로 묶기
+const byYear = new Map<number, typeof music>();
+for (const m of music) {
+  const y = m.data.date.getFullYear();
+  byYear.set(y, [...(byYear.get(y) ?? []), m]);
+}
+---
+
+<Base title="Music" theme="music" description="클라리넷 연주 기록">
+  <section class="container section">
+    <span class="eyebrow">02 — Sound</span>
+    <h1 class="title">Clarinet</h1>
+    <p class="lead">
+      클라리넷은 제게 또 하나의 언어입니다. 무대에서의 연주, 앙상블과 함께한 시간,
+      그리고 한 곡을 준비하며 남긴 생각들을 이곳에 기록합니다.
+    </p>
+
+    {musicGroups.length > 0 && (
+      <section class="career" aria-labelledby="career-title">
+        <h2 id="career-title" class="section-title">경력</h2>
+        <ol class="career-list">
+          {musicGroups.map((g) => (
+            <li>
+              <span class="c-period">{g.period ?? ''}</span>
+              <span class="c-name">{g.name}</span>
+              <span class="c-meta">{[g.role, g.detail].filter(Boolean).join(' · ')}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
+
+    <h2 class="section-title records-title">연주 기록</h2>
+
+    {music.length === 0 && <p class="muted">아직 올린 연주가 없습니다.</p>}
+
+    {[...byYear.entries()].map(([year, items]) => (
+      <section class="year">
+        <h2 class="year-label"><span>{year}</span></h2>
+        <div class="grid">
+          {items.map((m) => <MusicCard piece={m} />)}
+        </div>
+      </section>
+    ))}
+  </section>
+</Base>
+
+<style>
+  .title { font-family: var(--font-serif); font-style: italic; font-weight: 600; font-size: clamp(2.4rem, 6vw, 4rem); }
+  .lead { font-family: var(--font-serif); }
+  .section-title { font-family: var(--font-serif); font-weight: 600; font-size: clamp(1.5rem, 3vw, 1.9rem); margin-top: 3.5rem; }
+  .records-title { margin-top: 4.5rem; }
+
+  .career-list {
+    list-style: none; margin: 1rem 0 0; padding: 0;
+    max-width: 760px; font-size: 0.92rem;
+    border-top: 1px solid var(--line);
+  }
+  .career-list li {
+    display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 0.25rem 1rem; align-items: baseline;
+    padding: 0.6rem 0.25rem; border-bottom: 1px solid var(--line);
+  }
+  .c-period { font-variant-numeric: tabular-nums; color: var(--music); font-size: 0.85rem; }
+  .c-name { font-weight: 600; }
+  .c-meta { color: var(--text-soft); font-size: 0.85rem; text-align: right; }
+  @media (max-width: 600px) {
+    .career-list li { grid-template-columns: 6.5rem 1fr; }
+    .c-meta { grid-column: 2; text-align: left; }
+  }
+
+  .year { margin-top: 2rem; }
+  .year-label {
+    display: flex; align-items: center; gap: 1rem;
+    font-family: var(--font-serif); font-size: 1.4rem; color: var(--music); margin-bottom: 1.25rem;
+  }
+  .year-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+</style>

@@ -1,0 +1,70 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.period.start.valueOf() - a.data.period.start.valueOf(),
+);
+const tags = [...new Set(projects.flatMap((p) => p.data.tags))].sort();
+---
+
+<Base title="Projects" theme="eng" description="정보통신공학 전공 프로젝트 모음">
+  <section class="container section">
+    <span class="eyebrow">01 — Signal</span>
+    <h1>Engineering Projects</h1>
+    <p class="lead">수업, 캡스톤, 개인 연구로 진행한 정보통신공학 프로젝트들입니다. 무엇을 만들었는지보다 <em>왜, 어떻게</em> 만들었는지를 기록하려고 합니다.</p>
+
+    {tags.length > 0 && (
+      <div class="filters" role="group" aria-label="분야로 거르기">
+        <button type="button" class="filter is-active" data-tag="" aria-pressed="true">전체</button>
+        {tags.map((t) => <button type="button" class="filter" data-tag={t} aria-pressed="false">#{t}</button>)}
+      </div>
+    )}
+
+    {projects.length > 0 ? (
+      <div class="grid" id="project-grid">
+        {projects.map((p) => <ProjectCard project={p} />)}
+      </div>
+    ) : (
+      <p class="muted">아직 올린 프로젝트가 없습니다.</p>
+    )}
+    <p class="muted empty" hidden>해당 분야의 프로젝트가 없습니다.</p>
+  </section>
+</Base>
+
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 2rem 0 1.75rem; }
+  .filter {
+    font: inherit; font-family: var(--font-mono); font-size: 0.85rem;
+    padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-soft);
+  }
+  .filter:hover { border-color: var(--eng); color: var(--eng); }
+  .filter.is-active { background: var(--eng); border-color: var(--eng); color: #fff; }
+  #project-grid :global(.card[hidden]) { display: none; }
+</style>
+
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.filter');
+  const cards = document.querySelectorAll<HTMLElement>('#project-grid > .card');
+  const empty = document.querySelector<HTMLElement>('.empty');
+
+  buttons.forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const tag = btn.dataset.tag ?? '';
+      buttons.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      let shown = 0;
+      cards.forEach((card) => {
+        const match = !tag || (card.dataset.tags ?? '').split('|').includes(tag);
+        card.hidden = !match;
+        if (match) shown++;
+      });
+      if (empty) empty.hidden = shown > 0;
+    }),
+  );
+</script>

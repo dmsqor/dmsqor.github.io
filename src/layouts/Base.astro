@@ -1,0 +1,137 @@
+---
+import '../styles/global.css';
+import { site, linkLabel } from '../data/site';
+import { url } from '../lib/url';
+
+interface Props {
+  title?: string;
+  description?: string;
+  theme?: 'eng' | 'music' | 'home';
+  image?: string;
+}
+
+const { title, description = site.description, theme = 'home', image } = Astro.props;
+const pageTitle = title ? `${title} | ${site.name}` : site.title;
+const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
+
+const nav = [
+  { href: '/about', label: 'About' },
+  { href: '/projects', label: 'Projects', theme: 'eng' },
+  { href: '/music', label: 'Music', theme: 'music' },
+];
+const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+const ogImage = image && Astro.site ? new URL(url(image), Astro.site).href : undefined;
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+KR:wght@400;600&display=swap" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body class={`theme-${theme}`}>
+    <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href={url('/')} aria-label={`${site.name} 홈`}>
+          <svg viewBox="0 0 40 16" aria-hidden="true"><path d="M1 8c3-8 6-8 9.5 0s6.5 8 9.5 0 6-8 9.5 0 6 8 9.5 0" /></svg>
+          <span>{site.name}</span>
+        </a>
+        <nav aria-label="주요 메뉴">
+          <ul>
+            {nav.map((item) => (
+              <li>
+                <a
+                  href={url(item.href)}
+                  class:list={[item.theme && `nav-${item.theme}`, { active: isActive(item.href) }]}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                >{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>{site.name}</strong>
+          <p class="muted">{site.tagline}</p>
+        </div>
+        <ul class="footer-links">
+          <li><a href={`mailto:${site.email}`}>Email</a></li>
+          {Object.entries(site.links).filter(([, href]) => href).map(([name, href]) => (
+            <li><a href={href} target="_blank" rel="noopener noreferrer">{linkLabel(name)}</a></li>
+          ))}
+        </ul>
+      </div>
+      <div class="container copyright muted">© {year} {site.nameEn}</div>
+    </footer>
+
+    <script>
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              e.target.classList.add('is-visible');
+              io.unobserve(e.target);
+            }
+          }
+        },
+        { threshold: 0.12 },
+      );
+      document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    </script>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: saturate(160%) blur(12px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--line);
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; font-weight: 700; }
+  .brand svg { width: 34px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; }
+  .theme-home .brand svg { stroke: var(--eng); }
+  nav ul { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+  nav a {
+    display: block; padding: 0.4rem 0.8rem; border-radius: 999px;
+    text-decoration: none; font-size: 0.95rem; color: var(--text-soft);
+  }
+  nav a:hover { color: var(--text); background: var(--bg-soft); }
+  nav a.active { color: var(--text); background: var(--bg-soft); font-weight: 600; }
+  nav a.nav-eng.active { color: var(--eng); background: var(--eng-soft); }
+  nav a.nav-music.active { color: var(--music); background: var(--music-soft); }
+  @media (max-width: 480px) {
+    .brand span { display: none; }
+    nav a { padding: 0.4rem 0.6rem; }
+  }
+
+  .site-footer { border-top: 1px solid var(--line); margin-top: 4rem; padding-block: 2.5rem 1.5rem; font-size: 0.95rem; }
+  .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem; }
+  .footer-inner p { margin: 0.25rem 0 0; }
+  .footer-links { display: flex; gap: 1.2rem; list-style: none; padding: 0; margin: 0; }
+  .copyright { margin-top: 1.5rem; font-size: 0.82rem; }
+</style>

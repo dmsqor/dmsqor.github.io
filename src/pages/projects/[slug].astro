@@ -1,0 +1,101 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Placeholder from '../../components/Placeholder.astro';
+import { url, formatMonth } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.period.start.valueOf() - a.data.period.start.valueOf(),
+  );
+  return projects.map((project, i) => ({
+    params: { slug: project.id },
+    props: { project, prev: projects[i + 1], next: projects[i - 1] },
+  }));
+}
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+  prev?: CollectionEntry<'projects'>;
+  next?: CollectionEntry<'projects'>;
+}
+
+const { project, prev, next } = Astro.props;
+const { Content } = await render(project);
+const d = project.data;
+const periodText = `${formatMonth(d.period.start)} – ${d.period.end ? formatMonth(d.period.end) : '진행 중'}`;
+
+const facts = [
+  { label: '기간', value: periodText },
+  d.team && { label: '팀', value: d.team },
+  d.role && { label: '역할', value: d.role },
+].filter(Boolean) as { label: string; value: string }[];
+---
+
+<Base title={d.title} description={d.summary} theme="eng" image={d.cover}>
+  <article class="container section">
+    <a class="back" href={url('/projects')}>← 모든 프로젝트</a>
+
+    <header class="head">
+      <ul class="chips">{d.tags.map((t) => <li class="chip">#{t}</li>)}</ul>
+      <h1>{d.title}</h1>
+      <p class="lead">{d.summary}</p>
+    </header>
+
+    <div class="cover">
+      {d.cover ? <img src={url(d.cover)} alt={`${d.title} 대표 이미지`} /> : <Placeholder kind="eng" seed={d.title} />}
+    </div>
+
+    <div class="layout">
+      <aside class="facts">
+        <dl>
+          {facts.map((f) => (
+            <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+          ))}
+          {d.stack.length > 0 && (
+            <div>
+              <dt>사용 기술</dt>
+              <dd><ul class="chips">{d.stack.map((s) => <li class="chip">{s}</li>)}</ul></dd>
+            </div>
+          )}
+        </dl>
+        <div class="links">
+          {d.github && <a class="btn" href={d.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>}
+          {d.demo && <a class="btn" href={d.demo} target="_blank" rel="noopener noreferrer">Demo ↗</a>}
+          {d.report && <a class="btn" href={url(d.report)} target="_blank" rel="noopener">보고서 PDF ↗</a>}
+        </div>
+      </aside>
+
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+
+    <nav class="pager" aria-label="다른 프로젝트">
+      {prev ? <a href={url(`/projects/${prev.id}`)}><small>이전 프로젝트</small>{prev.data.title}</a> : <span />}
+      {next && <a class="next" href={url(`/projects/${next.id}`)}><small>다음 프로젝트</small>{next.data.title}</a>}
+    </nav>
+  </article>
+</Base>
+
+<style>
+  .back { text-decoration: none; color: var(--text-soft); font-size: 0.95rem; }
+  .head { margin: 1.5rem 0 2rem; max-width: 820px; }
+  .head .chips { margin-bottom: 1rem; }
+  .cover { aspect-ratio: 21 / 9; border-radius: 20px; overflow: hidden; background: var(--eng-soft); margin-bottom: 3rem; }
+  .cover img { width: 100%; height: 100%; object-fit: cover; }
+
+  .layout { display: grid; gap: 3rem; grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 2rem; } }
+  .facts { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 1.5rem; }
+  @media (max-width: 860px) { .facts { position: static; } }
+  .facts dl { margin: 0; display: grid; gap: 1rem; }
+  .facts dt { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-soft); }
+  .facts dd { margin: 0.25rem 0 0; font-weight: 500; }
+  .links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+  .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+  .pager a { display: flex; flex-direction: column; text-decoration: none; font-weight: 600; max-width: 45%; }
+  .pager small { color: var(--text-soft); font-weight: 400; }
+  .pager .next { text-align: right; margin-left: auto; }
+</style>
