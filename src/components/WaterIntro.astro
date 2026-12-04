@@ -1,0 +1,154 @@
+---
+/**
+ * 홈 첫 화면 인트로: 페이지가 수면 아래 잠겨 있는 것처럼 보이고,
+ * 클릭(탭·Enter·스크롤)하면 그 지점에서 파문이 퍼지며 수면이 걷힌다.
+ * 한 번 본 뒤에는 같은 탭(세션)에서 다시 나오지 않는다.
+ */
+import { site } from '../data/site';
+---
+
+<!-- 화면 전체를 일렁이게 만드는 SVG 필터 (아래 페이지에 적용) -->
+<svg class="water-defs" aria-hidden="true" focusable="false">
+  <filter id="water-distort" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.008 0.022" numOctaves="2" seed="3" result="noise">
+      <animate attributeName="baseFrequency" dur="9s" values="0.008 0.022;0.011 0.028;0.008 0.022" repeatCount="indefinite" />
+    </feTurbulence>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+</svg>
+
+<div class="water-intro" role="button" tabindex="0" aria-label={`${site.name} 사이트로 들어가기 (수면을 누르세요)`} data-water-intro>
+  <span class="water-touch" aria-hidden="true">터치</span>
+</div>
+
+<script is:inline>
+  // 이미 본 경우 그리기 전에 바로 숨긴다 (깜빡임 방지)
+  try {
+    if (sessionStorage.getItem('intro-seen') === '1') document.documentElement.classList.add('intro-done');
+    else document.documentElement.classList.add('intro-active');
+  } catch (e) {
+    document.documentElement.classList.add('intro-active');
+  }
+</script>
+
+<style is:global>
+  .water-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  /* 인트로가 떠 있는 동안: 페이지가 물속에 잠긴 것처럼 일렁이고 흐려진다 */
+  html.intro-active body { overflow: hidden; }
+  html.intro-active .site-header,
+  html.intro-active main > *:not(.water-intro):not(.water-defs) {
+    filter: url(#water-distort) blur(var(--water-blur, 2.5px));
+  }
+
+  /* 처음엔 불투명한 하얀 수면 — 뒤가 비치지 않는다 */
+  .water-intro {
+    position: fixed; inset: 0; z-index: 200;
+    display: none; place-items: center;
+    background: var(--bg);
+    cursor: pointer; outline: none;
+  }
+  html.js.intro-active .water-intro { display: grid; }
+
+  .water-touch {
+    color: var(--text); /* 라이트 모드에서 검정 */
+    font-size: 1.05rem; font-weight: 500; letter-spacing: 0.4em; padding-left: 0.4em;
+    animation: water-breathe 2.4s ease-in-out infinite;
+    transition: opacity .4s;
+  }
+  @keyframes water-breathe { 50% { opacity: 0.4; } }
+  .water-intro.is-leaving { pointer-events: none; }
+  .water-intro.is-leaving .water-touch { opacity: 0; animation: none; }
+  .water-intro:focus-visible .water-touch { text-decoration: underline; text-underline-offset: 8px; }
+
+  /* 파문 고리 */
+  .water-ring {
+    position: fixed; z-index: 201; pointer-events: none;
+    width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--text) 35%, transparent);
+    animation: water-ring 1.5s cubic-bezier(.2,.6,.3,1) both;
+  }
+  @keyframes water-ring {
+    from { transform: scale(0.2); opacity: 1; }
+    to { transform: scale(var(--ring-scale, 40)); opacity: 0; border-width: 0.5px; }
+  }
+</style>
+
+<script>
+  const intro = document.querySelector<HTMLElement>('[data-water-intro]');
+  const html = document.documentElement;
+  const displace = document.querySelector('#water-distort feDisplacementMap');
+
+  if (intro && html.classList.contains('intro-active')) {
+    let leaving = false;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const finish = () => {
+      html.classList.remove('intro-active');
+      html.classList.add('intro-done');
+      intro.remove();
+      setTimeout(() => document.querySelectorAll('.water-ring').forEach((r) => r.remove()), 800);
+      try { sessionStorage.setItem('intro-seen', '1'); } catch {}
+    };
+
+    const ring = (x: number, y: number, delay: number, scale: number) => {
+      const el = document.createElement('div');
+      el.className = 'water-ring';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.animationDelay = `${delay}ms`;
+      el.style.setProperty('--ring-scale', String(scale));
+      document.body.appendChild(el);
+    };
+
+    const reveal = (x: number, y: number) => {
+      if (leaving) return;
+      leaving = true;
+      intro.classList.add('is-leaving');
+
+      if (reduce) {
+        intro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished.then(finish);
+        return;
+      }
+
+      // 클릭 지점에서 파문이 화면 끝까지 퍼지도록
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const scale = (far * 2) / 40;
+      ring(x, y, 0, scale);
+      ring(x, y, 180, scale * 0.8);
+      ring(x, y, 380, scale * 0.6);
+
+      const FADE = 1600;    // 수면이 투명해지는 시간
+      const SETTLE = 2200;  // 아래 페이지의 일렁임이 잦아드는 시간 (조금 더 길게)
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const ms = t - t0;
+        const f = Math.min(ms / FADE, 1);
+        const s = Math.min(ms / SETTLE, 1);
+        // 불투명 → 투명 (천천히 시작해서 천천히 끝나게)
+        intro.style.opacity = String(1 - (f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2));
+        // 드러나는 페이지는 처음엔 일렁이다가 점점 잔잔해진다
+        const calm = 1 - Math.pow(1 - s, 3);
+        displace?.setAttribute('scale', String(22 * (1 - calm)));
+        html.style.setProperty('--water-blur', `${2.5 * (1 - calm)}px`);
+        if (s < 1) requestAnimationFrame(tick);
+        else {
+          html.style.removeProperty('--water-blur');
+          finish();
+        }
+      };
+      requestAnimationFrame(tick);
+    };
+
+    intro.addEventListener('click', (e) => reveal(e.clientX, e.clientY));
+    intro.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        reveal(innerWidth / 2, innerHeight / 2);
+      }
+    });
+    // 스크롤하려고 하면 화면 가운데에서 걷힌다
+    intro.addEventListener('wheel', () => reveal(innerWidth / 2, innerHeight / 2), { passive: true });
+    intro.focus({ preventScroll: true });
+  }
+</script>

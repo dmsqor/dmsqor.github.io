@@ -3,6 +3,8 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import MusicCard from '../components/MusicCard.astro';
+import PluckString from '../components/PluckString.astro';
+import WaterIntro from '../components/WaterIntro.astro';
 import { site } from '../data/site';
 import { url } from '../lib/url';
 
@@ -22,6 +24,8 @@ const featuredMusic = pick(music, 3);
 ---
 
 <Base>
+  <WaterIntro />
+
   <!-- Hero -->
   <section class="hero container">
     <div class="hero-text">
@@ -38,20 +42,8 @@ const featuredMusic = pick(music, 3);
       </div>
     </div>
 
-    <svg class="hero-wave" viewBox="0 0 600 200" aria-hidden="true">
-      <defs>
-        <linearGradient id="wave-grad" x1="0" x2="1">
-          <stop offset="0%" stop-color="var(--eng)" />
-          <stop offset="100%" stop-color="var(--music)" />
-        </linearGradient>
-      </defs>
-      <!-- 왼쪽: 디지털 신호(사각파) → 오른쪽: 부드러운 음파 -->
-      <path
-        class="wave-path"
-        d="M0 100 H30 V50 H60 V150 H90 V50 H120 V150 H150 V50 H180 V100
-           C210 30 240 30 270 100 S330 170 360 100 S420 30 450 100 S510 170 540 100 S580 60 600 100"
-      />
-    </svg>
+    <!-- 마우스로 튕길 수 있는 한 줄의 현 -->
+    <PluckString />
   </section>
 
   <!-- 두 갈래 -->
@@ -119,15 +111,6 @@ const featuredMusic = pick(music, 3);
   .sound { color: var(--music); font-family: var(--font-serif); font-style: italic; }
   .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
   .hero-cta .btn-primary { background: var(--text); border-color: var(--text); color: var(--bg); }
-
-  .hero-wave { width: 100%; height: auto; overflow: visible; }
-  .wave-path {
-    fill: none; stroke: url(#wave-grad); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
-    stroke-dasharray: 1400; stroke-dashoffset: 1400;
-    animation: draw 2.6s cubic-bezier(.6,.1,.2,1) .2s forwards;
-  }
-  @keyframes draw { to { stroke-dashoffset: 0; } }
-  @media (prefers-reduced-motion: reduce) { .wave-path { stroke-dashoffset: 0; } }
 
   .paths { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
   .path {

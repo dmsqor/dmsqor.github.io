@@ -1,0 +1,170 @@
+---
+/**
+ * 가느다란 한 줄의 "현".
+ * 마우스(또는 손가락)가 선을 가로지르면 줄이 걸려 당겨지고,
+ * 일정 거리 이상 당겨지면 놓이면서 기타줄처럼 진동한다. (1차원 파동방정식 시뮬레이션)
+ */
+---
+
+<div class="pluck" data-pluck aria-hidden="true">
+  <svg class="pluck-svg">
+    <path class="pluck-path" pathLength="1" d="M0 90 L600 90" />
+  </svg>
+  <span class="pluck-hint">선을 스쳐 보세요</span>
+</div>
+
+<style>
+  .pluck { position: relative; height: 180px; touch-action: pan-y; cursor: crosshair; }
+  .pluck-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .pluck-path {
+    /* 라이트 모드에선 검정, 다크 모드에선 흰색에 가까운 글자색을 따라감 */
+    fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round;
+    stroke-dasharray: 1; stroke-dashoffset: 1;
+    animation: pluck-draw 1.6s cubic-bezier(.6,.1,.2,1) .2s forwards;
+  }
+  @keyframes pluck-draw { to { stroke-dashoffset: 0; } }
+  .pluck-hint {
+    position: absolute; right: 0; bottom: 0.25rem;
+    font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em;
+    color: var(--text-soft); opacity: 0.7; transition: opacity .6s;
+  }
+  .pluck.touched .pluck-hint { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .pluck-path { stroke-dashoffset: 0; }
+  }
+</style>
+
+<script>
+  const N = 80;             // 현을 나누는 점 개수
+  const R = 0.45;           // (c·dt/dx)² — 1 미만이어야 안정적
+  const STEPS_PER_SEC = 600; // 초당 계산 횟수 (클수록 빠르게 진동). 화면 주사율과 무관하게 일정
+  const DAMPING = 0.998;     // 한 번 계산할 때의 감쇠 (1에 가까울수록 오래 울림)
+  const MAX_PULL = 64;       // 줄이 놓치기 전까지 당겨지는 최대 거리(px) — 클수록 세게 튕김
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pluck]')) {
+    const svg = root.querySelector('svg')!;
+    const path = root.querySelector<SVGPathElement>('.pluck-path')!;
+
+    let W = 600;
+    let H = 180;
+    let mid = 90;
+    let maxPull = 30;
+    let cur = new Float32Array(N);
+    let prev = new Float32Array(N);
+    let next = new Float32Array(N);
+
+    let grabbed = false;
+    let grabIndex = 0;
+    let lastY: number | null = null;
+    let running = false;
+
+    const draw = () => {
+      const dx = W / (N - 1);
+      let d = `M0 ${(mid + cur[0]).toFixed(2)}`;
+      for (let i = 1; i < N; i++) d += ` L${(i * dx).toFixed(2)} ${(mid + cur[i]).toFixed(2)}`;
+      path.setAttribute('d', d);
+    };
+
+    const resize = () => {
+      const r = root.getBoundingClientRect();
+      W = r.width;
+      H = r.height;
+      mid = H / 2;
+      maxPull = Math.min(H / 2 - 12, MAX_PULL);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      draw();
+    };
+
+    const step = (count: number) => {
+      for (let s = 0; s < count; s++) {
+        for (let i = 1; i < N - 1; i++) {
+          next[i] = (2 * cur[i] - prev[i] + R * (cur[i + 1] - 2 * cur[i] + cur[i - 1])) * DAMPING;
+        }
+        next[0] = next[N - 1] = 0;
+        [prev, cur, next] = [cur, next, prev];
+      }
+    };
+
+    const energy = () => {
+      let e = 0;
+      for (let i = 0; i < N; i++) e = Math.max(e, Math.abs(cur[i]), Math.abs(cur[i] - prev[i]) * 4);
+      return e;
+    };
+
+    let lastT = 0;
+    let carry = 0; // 아직 계산하지 못한 몫
+
+    const loop = (t: number) => {
+      const dt = Math.min((t - lastT) / 1000, 0.05); // 탭 전환 등으로 멈췄다 돌아와도 폭주하지 않게
+      lastT = t;
+      if (!grabbed) {
+        carry += dt * STEPS_PER_SEC;
+        const n = Math.floor(carry);
+        carry -= n;
+        step(n);
+      }
+      draw();
+      if (grabbed || energy() > 0.1) { // 0.1px 미만이면 눈에 안 보이므로 멈춤
+        requestAnimationFrame(loop);
+      } else {
+        cur.fill(0);
+        prev.fill(0);
+        draw();
+        running = false;
+      }
+    };
+    const start = () => {
+      if (!running) {
+        running = true;
+        lastT = performance.now();
+        carry = 0;
+        requestAnimationFrame(loop);
+      }
+    };
+
+    /** 줄을 grabIndex 지점에서 d 만큼 당긴 삼각형 모양으로 만든다. */
+    const shapeTo = (d: number) => {
+      const g = grabIndex;
+      for (let i = 0; i < N; i++) {
+        cur[i] = i <= g ? (d * i) / g : (d * (N - 1 - i)) / (N - 1 - g);
+      }
+      prev.set(cur); // 속도 0에서 시작
+    };
+
+    root.addEventListener('pointermove', (e) => {
+      const r = root.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+
+      if (!grabbed && lastY !== null && lastY !== y && (lastY - mid) * (y - mid) <= 0) {
+        // 선을 가로질렀다 → 줄을 잡는다
+        grabbed = true;
+        grabIndex = Math.round(Math.min(Math.max(x / W, 0.04), 0.96) * (N - 1));
+        root.classList.add('touched');
+        start();
+      }
+
+      if (grabbed) {
+        const d = y - mid;
+        if (Math.abs(d) > maxPull) {
+          shapeTo(Math.sign(d) * maxPull);
+          grabbed = false; // 충분히 당겨지면 놓치면서 튕긴다
+        } else {
+          shapeTo(d);
+        }
+      }
+      lastY = y;
+    });
+
+    root.addEventListener('pointerenter', (e) => {
+      lastY = e.clientY - root.getBoundingClientRect().top;
+    });
+    root.addEventListener('pointerleave', () => {
+      grabbed = false;
+      lastY = null;
+    });
+
+    new ResizeObserver(resize).observe(root);
+    resize();
+  }
+</script>
